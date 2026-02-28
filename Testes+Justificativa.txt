@@ -1,0 +1,67 @@
+2) Exemplos de entradas válidas
+
+10 > 5 and 3 < 8
+
+(7 >= 4) or (2 != 2)
+
+(10 < 20) and (5 > 3 or 1 == 0)
+
+not 10 > 5
+
+not (10 > 5 and 3 < 8)
+
+((10 > 5)) or (not (2 == 2))
+
+3) Exemplos de entradas inválidas
+
+10 >
+
+> 5
+
+10 > 5 and 
+
+or 10 > 5 
+
+(10 > 5 
+
+10 > 5) 
+
+10 >< 5 
+
+10 > 5 and or 3 < 8 (
+
+
+4) Explicação
+Eu organizei a gramática em camadas pra deixar a precedência bem clara e evitar ambiguidade. Se eu tentasse fazer tudo numa regra só (tipo expr: expr 'and' expr | expr 'or' expr | ...), o ANTLR pode aceitar, mas a interpretação fica ambígua: por exemplo A or B and C poderia virar duas árvores diferentes. Então eu separei assim:
+
+orExpr fica no topo (operador mais fraco)
+
+dentro dele vem andExpr (mais forte que or)
+
+dentro vem notExpr (mais forte que and)
+
+e no final primary, que é o principal: parênteses ou comparação (INT RELOP INT)
+
+Isso faz a precedência acontecer, porque a própria estrutura da árvore de parsing obriga o agrupamento certo. Dá pra ver no ANTLR Lab: quando eu testo algo como:
+
+10 > 5 or 3 < 8 and 1 == 1
+
+a árvore mostra o orExpr em cima e, do lado direito, um andExpr contendo 3 < 8 e 1 == 1. Ou seja, ele agrupa como:
+
+10 > 5 or (3 < 8 and 1 == 1)
+
+que é exatamente o esperado (AND antes de OR).
+
+Sobre associatividade: eu usei o padrão (termo (OP termo)*), por exemplo:
+
+andExpr: notExpr (AND notExpr)*;
+
+Isso faz A and B and C virar algo equivalente a ((A and B) and C) (associatividade à esquerda), sem gerar ambiguidade. Para o not, eu deixei recursivo pra direita (NOT notExpr), então not not X vira not (not X).
+
+E os parênteses entram no primary com ('(' expr ')'), então eles sempre “forçam” o agrupamento, tipo:
+
+not (10 > 5 and 3 < 8)
+
+o not pega a expressão toda dentro dos parênteses, e a árvore deixa isso bem claro.
+
+Por fim, eu usei prog: expr EOF; pra garantir que a entrada inteira seja consumida. Assim, coisas malformadas tipo 10 > 5 and ou 10 > 5) são rejeitadas, porque sobra token ou falta expressão.
